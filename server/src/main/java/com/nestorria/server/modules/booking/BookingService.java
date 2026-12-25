@@ -35,6 +35,7 @@ import com.nestorria.server.modules.properties.Property;
 import com.nestorria.server.modules.properties.PropertyRepository;
 import com.nestorria.server.modules.user.User;
 import com.nestorria.server.modules.user.UserRepository;
+import com.nestorria.server.modules.user.UserRole;
 
 @Service
 public class BookingService {
@@ -160,10 +161,17 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public AgencyDashboardResponse getAgencyDashboard(String userId) {
-        Agency agency = agencyRepository.findByOwnerId(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("El usuario no tiene una agencia registrada"));
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("not-found"));
 
-        List<Booking> bookings = bookingRepository.findByAgencyId(agency.getId());
+        List<Booking> bookings;
+        if (user.getRole() == UserRole.ADMINISTRATOR) {
+            bookings = bookingRepository.findAllWithDetails();
+        } else {
+            Agency agency = agencyRepository.findByOwnerId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("El usuario no tiene una agencia registrada"));
+            bookings = bookingRepository.findByAgencyId(agency.getId());
+        }
 
         long totalRevenue = bookings.stream()
             .filter(Booking::isPaid)

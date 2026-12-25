@@ -48,7 +48,7 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
     @Query("SELECT p FROM Property p WHERE p.id = :id")
     Optional<Property> findPropertyForUpdate(@Param("id") String id);
 
-    @Query("SELECT b FROM Booking b JOIN FETCH b.property JOIN FETCH b.agency " +
+    @Query("SELECT b FROM Booking b JOIN FETCH b.property JOIN FETCH b.agency JOIN FETCH b.user " +
            "WHERE b.agency.id = :agencyId " +
            "AND b.createdAt >= :startDate " +
            "AND b.createdAt < :endDate " +
@@ -66,4 +66,14 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
     @ReadFromReplica
     @Query("SELECT COALESCE(SUM(b.totalPrice), 0) FROM Booking b WHERE b.isPaid = true AND b.status = 'CONFIRMED'")
     long sumRevenueByPaidConfirmed();
+
+    @Query("SELECT b FROM Booking b JOIN FETCH b.property JOIN FETCH b.agency ORDER BY b.createdAt DESC")
+    List<Booking> findAllWithDetails();
+
+    @Query("SELECT b FROM Booking b JOIN FETCH b.property JOIN FETCH b.agency JOIN FETCH b.user " +
+           "WHERE b.createdAt >= :startDate AND b.createdAt < :endDate ORDER BY b.createdAt DESC")
+    List<Booking> findAllWithDetailsByDateRange(
+        @Param("startDate") Instant startDate,
+        @Param("endDate") Instant endDate
+    );
 }

@@ -27,6 +27,7 @@ import com.nestorria.server.modules.agency.Agency;
 import com.nestorria.server.modules.agency.AgencyRepository;
 import com.nestorria.server.modules.properties.dto.CreatePropertyRequest;
 import com.nestorria.server.modules.review.ReviewService;
+import com.nestorria.server.modules.user.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class PropertyServiceUndoTest {
@@ -37,6 +38,7 @@ class PropertyServiceUndoTest {
     @Mock private PropertyPersistenceService persistenceService;
     @Mock private PropertyListingService listingService;
     @Mock private ReviewService reviewService;
+    @Mock private UserRepository userRepository;
     @Mock private Uploader uploader;
 
     private PropertyService propertyService;
@@ -45,7 +47,7 @@ class PropertyServiceUndoTest {
     void setUp() {
         // Runnable::run = ejecución síncrona inline para pruebas
         propertyService = new PropertyService(propertyRepository, agencyRepository, cloudinary,
-            persistenceService, listingService, reviewService, Runnable::run);
+            persistenceService, listingService, reviewService, userRepository, Runnable::run);
         when(cloudinary.uploader()).thenReturn(uploader);
     }
 

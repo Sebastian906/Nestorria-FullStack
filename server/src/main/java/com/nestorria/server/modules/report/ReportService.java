@@ -77,8 +77,9 @@ public class ReportService {
         Instant startInstant = startDate.atStartOfDay(ZONE).toInstant();
         Instant endInstant = endDate.plusDays(1).atStartOfDay(ZONE).toInstant();
         
-        List<Booking> bookings = bookingRepository.findByAgencyIdAndDateRange(
-            agencyId, startInstant, endInstant);
+        List<Booking> bookings = agencyId == null
+            ? bookingRepository.findAllWithDetailsByDateRange(startInstant, endInstant)
+            : bookingRepository.findByAgencyIdAndDateRange(agencyId, startInstant, endInstant);
 
         BookingsReportData reportData = accumulateBookingsData(bookings, safe(locale));
 
@@ -91,7 +92,9 @@ public class ReportService {
 
     public byte[] generatePropertiesReport(String agencyId, String format, Locale locale) {
         Locale safeLocale = safe(locale);
-        List<Property> properties = propertyRepository.findByAgencyId(agencyId);
+        List<Property> properties = agencyId == null
+            ? propertyRepository.findAllWithCategoryAndAgency()
+            : propertyRepository.findByAgencyId(agencyId);
         PropertiesReportData reportData = accumulatePropertiesData(properties);
         if ("xlsx".equals(format)) {
             return generatePropertiesExcel(reportData, safeLocale);

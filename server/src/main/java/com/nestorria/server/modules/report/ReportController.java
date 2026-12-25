@@ -18,8 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nestorria.server.common.exception.BadRequestException;
 import com.nestorria.server.common.exception.ResourceNotFoundException;
-import com.nestorria.server.modules.agency.Agency;
 import com.nestorria.server.modules.agency.AgencyRepository;
+import com.nestorria.server.modules.user.User;
+import com.nestorria.server.modules.user.UserRepository;
+import com.nestorria.server.modules.user.UserRole;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,6 +39,7 @@ public class ReportController {
 
     private final ReportService reportService;
     private final AgencyRepository agencyRepository;
+    private final UserRepository userRepository;
 
     /**
      * Genera reporte de bookings en el formato especificado.
@@ -58,10 +61,8 @@ public class ReportController {
             throw new BadRequestException("report.unsupported-format");
         }
         
-        // Obtener agencia del usuario
-        String userId = jwt.getSubject();
-        Agency agency = agencyRepository.findByOwnerId(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("not-found"));
+        // Obtener agencia del usuario (null = todas para ADMINISTRATOR)
+        String agencyId = resolveAgencyScope(jwt.getSubject());
         
         // Fechas por defecto: mes actual
         LocalDate now = LocalDate.now();
@@ -73,7 +74,7 @@ public class ReportController {
         }
         
         // Generar reporte
-        byte[] reportBytes = reportService.generateBookingsReport(agency.getId(), startDate, endDate, format, locale);
+        byte[] reportBytes = reportService.generateBookingsReport(agencyId, startDate, endDate, format, locale);
         
         // Construir respuesta
         String contentType = "xlsx".equals(format) 
@@ -105,13 +106,11 @@ public class ReportController {
         }
         
         // Obtener agencia del usuario
-        String userId = jwt.getSubject();
-        Agency agency = agencyRepository.findByOwnerId(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("not-found"));
+        String agencyId = resolveAgencyScope(jwt.getSubject());
         
         // Generar reporte
         byte[] reportBytes = reportService.generatePropertiesReport(
-            agency.getId(), format, locale);
+            agencyId, format, locale);
         
         // Construir respuesta
         String contentType = "xlsx".equals(format) 
@@ -127,5 +126,20 @@ public class ReportController {
                 "attachment; filename=\"" + filename + "\"")
             .contentType(MediaType.parseMediaType(contentType))
             .body(reportBytes);
+    }
+
+    /**
+     * Devuelve el id de agencia para el que consultar.
+     * null = todas las agencias (solo ADMINISTRATOR).
+     */
+    private String resolveAgencyScope(String userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("not-found"));
+        if (user.getRole() == UserRole.ADMINISTRATOR) {
+            return null;
+        }
+        return agencyRepository.findByOwnerId(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("not-found"))
+            .getId();
     }
 }

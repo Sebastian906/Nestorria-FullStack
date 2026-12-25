@@ -4,7 +4,9 @@
 services:
   # PostgreSQL (primary)
   postgres-primary:
-    image: pgvector/pgvector:pg16
+    build:
+      context: ./devops/postgres
+    image: nestorria-postgres:pg16-geo
     container_name: nestorria-primary
     environment:
       POSTGRES_DB: ${POSTGRES_DB}

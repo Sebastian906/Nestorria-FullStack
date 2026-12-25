@@ -36,6 +36,9 @@ import com.nestorria.server.modules.properties.dto.PropertySummaryResponse;
 import com.nestorria.server.modules.properties.dto.ToggleAvailabilityRequest;
 import com.nestorria.server.modules.review.ReviewService;
 import com.nestorria.server.modules.review.ReviewService.RatingAggregate;
+import com.nestorria.server.modules.user.User;
+import com.nestorria.server.modules.user.UserRepository;
+import com.nestorria.server.modules.user.UserRole;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -52,6 +55,7 @@ public class PropertyService {
     private final PropertyListingService listingService;
     private final ReviewService reviewService;
     private final Executor imageUploadTaskExecutor;
+    private final UserRepository userRepository;
 
     public PropertyService(
             PropertyRepository propertyRepository,
@@ -60,6 +64,7 @@ public class PropertyService {
             PropertyPersistenceService persistenceService,
             PropertyListingService listingService,
             ReviewService reviewService,
+            UserRepository userRepository,
             @Qualifier("imageUploadTaskExecutor") Executor imageUploadTaskExecutor) {
         this.propertyRepository = propertyRepository;
         this.agencyRepository = agencyRepository;
@@ -68,6 +73,7 @@ public class PropertyService {
         this.listingService = listingService;
         this.reviewService = reviewService;
         this.imageUploadTaskExecutor = imageUploadTaskExecutor;
+        this.userRepository = userRepository;
     }
 
     private static boolean isJpegPngWebp(byte[] h) {
@@ -108,15 +114,19 @@ public class PropertyService {
     @Cacheable(cacheNames = "ownerProperties", key = "#userId")
     @Transactional(readOnly = true)
     public List<PropertyResponse> getOwnerProperties(String userId) {
-        Agency agency = agencyRepository.findByOwnerId(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("No se encontró una agencia para este usuario"));
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + userId));
 
-        List<Property> properties = propertyRepository.findByAgencyId(agency.getId());
+        List<Property> properties;
+        if (user.getRole() == UserRole.ADMINISTRATOR) {
+            properties = propertyRepository.findAllWithCategoryAndAgency();
+        } else {
+            Agency agency = agencyRepository.findByOwnerId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró una agencia para este usuario"));
+            properties = propertyRepository.findByAgencyId(agency.getId());
+        }
 
-        List<String> propertyIds = properties.stream()
-            .map(Property::getId)
-            .toList();
-
+        List<String> propertyIds = properties.stream().map(Property::getId).toList();
         Map<String, RatingAggregate> ratings = reviewService.getAverageRatings(propertyIds);
 
         return properties.stream()
@@ -132,17 +142,21 @@ public class PropertyService {
     @CacheEvict(cacheNames = {"propertyListings", "ownerProperties", "propertyStats"}, allEntries = true)
     @Transactional
     public void toggleAvailability(String userId, ToggleAvailabilityRequest request) {
-        Agency agency = agencyRepository.findByOwnerId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("No se encontró una agencia para este usuario"));
-
         Property property = propertyRepository.findById(request.propertyId())
-                .orElseThrow(() -> new ResourceNotFoundException("Propiedad no encontrada: " + request.propertyId()));
-
-        if (!property.getAgency().getId().equals(agency.getId())) {
-            throw new org.springframework.security.access.AccessDeniedException(
+            .orElseThrow(() -> new ResourceNotFoundException("Propiedad no encontrada: " + request.propertyId()));
+    
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + userId));
+    
+        if (user.getRole() != UserRole.ADMINISTRATOR) {
+            Agency agency = agencyRepository.findByOwnerId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró una agencia para este usuario"));
+            if (!property.getAgency().getId().equals(agency.getId())) {
+                throw new org.springframework.security.access.AccessDeniedException(
                     "No tienes permiso para modificar esta propiedad");
+            }
         }
-
+    
         property.toggleAvailability();
     }
 

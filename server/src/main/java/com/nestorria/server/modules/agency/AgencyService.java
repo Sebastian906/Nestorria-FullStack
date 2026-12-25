@@ -41,8 +41,11 @@ public class AgencyService {
             owner
         );
 
-        owner.setRole(UserRole.AGENCY_OWNER);
-        userRepository.save(owner);
+        // Un ADMINISTRATOR puede registrar su agencia sin perder el rol global.
+        if (owner.getRole() != UserRole.ADMINISTRATOR) {
+            owner.setRole(UserRole.AGENCY_OWNER);
+            userRepository.save(owner);
+        }
 
         try {
             Agency saved = agencyRepository.saveAndFlush(agency);

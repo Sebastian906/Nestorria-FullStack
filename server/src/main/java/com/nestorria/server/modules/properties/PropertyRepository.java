@@ -16,4 +16,7 @@ public interface PropertyRepository extends JpaRepository<Property, String> {
 
     @Query("SELECT DISTINCT p FROM Property p LEFT JOIN FETCH p.category JOIN FETCH p.agency WHERE p.agency.id = :agencyId")
     List<Property> findByAgencyId(@Param("agencyId") String agencyId);
+
+    @Query("SELECT DISTINCT p FROM Property p LEFT JOIN FETCH p.category JOIN FETCH p.agency")
+    List<Property> findAllWithCategoryAndAgency();
 }
